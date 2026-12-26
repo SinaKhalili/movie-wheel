@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { mapProviders, PROVIDER_IDS, tmdbFetch } from './tmdb-core'
 import { logTrace, openaiUsage, type Usage } from './langfuse'
-import { chatWithFallback } from './openai'
+import { chatWithFallback } from './llm'
 import type { Film } from './types'
 
 function key(): string {
@@ -191,7 +191,7 @@ async function proposeFilms(prompt: string, count: number, medium: Medium): Prom
   const user = `Category: ${prompt}\n\nReturn about ${Math.ceil(count * 1.6)} ${noun} (we drop any that fail lookup).`
 
   const startTime = new Date().toISOString()
-  const { data, attempt } = await chatWithFallback(openaiKey(), {
+  const { content, usage, model } = await chatWithFallback({ openai: openaiKey(), gemini: process.env.GEMINI_API_KEY }, {
     messages: [
       { role: 'system', content: system },
       { role: 'user', content: user },
@@ -200,10 +200,8 @@ async function proposeFilms(prompt: string, count: number, medium: Medium): Prom
     max_completion_tokens: 6000,
   })
   const endTime = new Date().toISOString()
-  const content = data.choices?.[0]?.message?.content
-  if (!content) throw new Error('openai: empty content')
   const parsed = JSON.parse(content) as { label: string; films: { title: string; year: number }[] }
-  return { ...parsed, usage: openaiUsage(data.usage), model: attempt.model, startTime, endTime }
+  return { ...parsed, usage: openaiUsage(usage), model, startTime, endTime }
 }
 
 /** Ground one proposed title against TMDB → a real film/show with poster, credits, services. */
