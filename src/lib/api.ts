@@ -140,7 +140,11 @@ export const catalogSample = createServerFn({ method: 'GET' })
 // grounded through TMDB before it can reach the wheel: a title that doesn't
 // resolve to a real movie is dropped, so nothing hallucinated slips on.
 
-const OPENAI_MODEL = 'gpt-5.4'
+const OPENAI_MODEL = 'gpt-6.2-sol'
+// 'low' is this model's minimum: the API rejects 'none'
+const REASONING_EFFORT = 'low'
+// OpenAI's fast mode: lower latency at 2x the standard token price
+const SERVICE_TIER = 'fast'
 
 const PICK_SCHEMA = {
   type: 'object',
@@ -196,7 +200,8 @@ async function proposeFilms(prompt: string, count: number, medium: Medium): Prom
       ],
       response_format: { type: 'json_schema', json_schema: { name: 'film_picks', strict: true, schema: PICK_SCHEMA } },
       max_completion_tokens: 6000,
-      reasoning_effort: 'medium',
+      reasoning_effort: REASONING_EFFORT,
+      service_tier: SERVICE_TIER,
     }),
   })
   if (!res.ok) throw new Error(`openai ${res.status}: ${(await res.text()).slice(0, 200)}`)
@@ -295,7 +300,7 @@ async function groundTv(
 // A cheap, low-effort call that returns a couple of evocative sentences to
 // show *while* the (slower) grounded pick is being assembled — pure flavor, so
 // it fails soft to an empty string and never blocks the real work.
-const BLURB_MODEL = 'gpt-5.4' // swap to a mini/nano model here if your account has one
+const BLURB_MODEL = OPENAI_MODEL
 
 export const aiCategoryBlurb = createServerFn({ method: 'POST' })
   .inputValidator((d: { prompt: string; medium?: Medium; sessionId?: string }) => d)
@@ -320,7 +325,8 @@ export const aiCategoryBlurb = createServerFn({ method: 'POST' })
             { role: 'user', content: prompt },
           ],
           max_completion_tokens: 700,
-          reasoning_effort: 'low',
+          reasoning_effort: REASONING_EFFORT,
+          service_tier: SERVICE_TIER,
         }),
       })
       if (!res.ok) return ''
@@ -344,7 +350,7 @@ export const aiCategoryBlurb = createServerFn({ method: 'POST' })
             usage: openaiUsage(json.usage),
             startTime,
             endTime,
-            metadata: { reasoning_effort: 'low' },
+            metadata: { reasoning_effort: REASONING_EFFORT },
           },
         ],
       })
@@ -418,7 +424,7 @@ export const aiPickFilms = createServerFn({ method: 'POST' })
           usage: proposal.usage,
           startTime: proposal.startTime,
           endTime: proposal.endTime,
-          metadata: { reasoning_effort: 'medium' },
+          metadata: { reasoning_effort: REASONING_EFFORT },
         },
       ],
       spans: [
